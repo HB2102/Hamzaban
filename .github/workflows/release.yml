@@ -1,0 +1,71 @@
+# Push a tag such as v0.1.0 to test, build and publish a GitHub Release.
+# "Run workflow" in the Actions tab does the same without publishing.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Install Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build installer and portable exe
+        run: ./tools/package.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hamzaban-Windows
+          path: dist/*
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
+            exit 1
+          fi
+          (cd dist && tr -d '\r' < SHA256SUMS.txt > sums && mv sums SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
+          # Release notes = this version's section of CHANGELOG.md + how to install.
+          awk -v start="## [$version]" 'index($0, start) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md > notes.md
+          cat .github/release-install.md >> notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Hamzaban $version" --notes-file notes.md

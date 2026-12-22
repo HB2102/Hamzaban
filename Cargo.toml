@@ -1,0 +1,59 @@
+[package]
+name = "hamzaban"
+version = "0.1.0"
+edition = "2021"
+description = "Select text, press a hotkey, see the translation (Persian <-> English)"
+license = "MIT"
+build = "build.rs"
+
+# The display name used at runtime (mutex, AppData folder, log file, autostart entry,
+# tray tooltip, version resource). Window class names live in app.rs, popup.rs and dialog.rs.
+[package.metadata.app]
+display_name = "Hamzaban"
+repo_url = "https://github.com/HB2102/Hamzaban"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Part of the windows-rs project and already a dependency of `windows`; needed to name `Vector2`.
+windows-numerics = "0.101"
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }
+
+[dependencies.windows]
+version = "0.101"
+features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+

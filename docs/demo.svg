@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" role="img" aria-label="The English sentence “The weather is lovely today.” is selected, Ctrl+Alt+T is pressed, and a popup shows its Persian translation">
+  <style>
+    text { font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+    .select { animation: select 7s infinite; transform-origin: 40px 0; }
+    .key    { animation: press 7s infinite; }
+    .popup  { opacity: 0; animation: popup 7s infinite; transform-origin: 300px 150px; }
+    .cursor { animation: cursor 7s infinite; }
+    @keyframes select { 0%, 8% { transform: scaleX(0) } 22%, 92% { transform: scaleX(1) } 96%, 100% { transform: scaleX(0) } }
+    @keyframes press  { 0%, 30% { transform: none } 33%, 37% { transform: translateY(4px) } 40%, 100% { transform: none } }
+    @keyframes popup  { 0%, 39% { opacity: 0; transform: translateY(6px) } 43%, 90% { opacity: 1; transform: none } 94%, 100% { opacity: 0; transform: none } }
+    @keyframes cursor { 0%, 8% { transform: translate(0, 0) } 22%, 100% { transform: translate(332px, 0) } }
+  </style>
+
+  <!-- window -->
+  <rect x="1" y="1" width="718" height="298" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+  <circle cx="26" cy="24" r="6" fill="#f87171"/>
+  <circle cx="46" cy="24" r="6" fill="#fbbf24"/>
+  <circle cx="66" cy="24" r="6" fill="#34d399"/>
+
+  <!-- the selected text -->
+  <rect class="select" x="40" y="58" width="338" height="40" rx="4" fill="#2563eb" opacity=".75"/>
+  <text x="46" y="87" font-size="26" fill="#f8fafc">The weather is lovely today.</text>
+  <g class="cursor"><rect x="44" y="60" width="2" height="36" fill="#f8fafc"/></g>
+
+  <!-- the popup -->
+  <g class="popup">
+    <rect x="180" y="114" width="360" height="104" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+    <text x="198" y="142" font-size="13" fill="#94a3b8">EN → FA · Google</text>
+    <!-- copy, replace, open -->
+    <g fill="none" stroke="#cbd5e1" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="448" y="128" width="11" height="13" rx="2"/>
+      <path d="M452 128 v-3 a2 2 0 0 1 2 -2 h7 a2 2 0 0 1 2 2 v9 a2 2 0 0 1 -2 2 h-2"/>
+      <path d="M478 129 h12 l-3 -3 M490 138 h-12 l3 3"/>
+      <path d="M512 125 h8 v8 M520 125 l-9 9 M509 128 h-3 v12 h12 v-3"/>
+    </g>
+    <line x1="194" y1="156" x2="526" y2="156" stroke="#334155" stroke-width="1"/>
+    <text x="522" y="194" font-size="24" fill="#f8fafc" text-anchor="start" direction="rtl">امروز هوا دلپذیر است.</text>
+  </g>
+
+  <!-- the hotkey -->
+  <g font-size="17" font-weight="600" fill="#e2e8f0" text-anchor="middle">
+    <g class="key"><rect x="232" y="238" width="70" height="42" rx="8" fill="#1e293b" stroke="#475569" stroke-width="2"/><text x="267" y="265">Ctrl</text></g>
+    <text x="318" y="265">+</text>
+    <g class="key"><rect x="334" y="238" width="70" height="42" rx="8" fill="#1e293b" stroke="#475569" stroke-width="2"/><text x="369" y="265">Alt</text></g>
+    <text x="420" y="265">+</text>
+    <g class="key"><rect x="436" y="238" width="52" height="42" rx="8" fill="#1e293b" stroke="#475569" stroke-width="2"/><text x="462" y="265">T</text></g>
+  </g>
+</svg>
