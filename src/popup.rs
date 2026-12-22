@@ -39,36 +39,7 @@ use crate::winutil::{self, hiword, loword, point_from_lparam};
 // Public API
 // ------------------------------------------------------------------------------------------------
 
-/// Appearance settings (from config).
-#[derive(Clone)]
-pub struct Style {
-    pub font: String,
-    pub font_size: f32,
-    pub dark: bool,
-    pub show_original: bool,
-    pub auto_close_seconds: u64,
-}
-
-pub enum Body {
-    Loading,
-    Text(String),
-    Error(String),
-}
-
-/// What the main popup shows.
-pub struct Content {
-    pub request_id: u64,
-    /// Source language label for the header (the service's detected language if it reported one).
-    pub source_label: String,
-    pub source: &'static Language,
-    pub target: &'static Language,
-    pub provider: Option<String>,
-    pub body: Body,
-    /// The (possibly shortened) selected text.
-    pub original: String,
-    /// Set when the selection was shortened to `max_chars`.
-    pub truncated_to: Option<usize>,
-}
+pub use crate::view::{Body, Content, Style};
 
 /// Opens the main popup near `anchor` (screen coordinates), taking keyboard focus.
 /// `prev_focus` gets the focus back when the popup is closed with Esc / Copy / the hotkey.

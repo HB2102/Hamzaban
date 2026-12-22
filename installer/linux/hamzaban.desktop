@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hamzaban
+GenericName=Translator
+Comment=Translate selected text with a hotkey (Persian and English)
+Exec=hamzaban
+Icon=hamzaban
+Terminal=false
+Categories=Utility;
+Keywords=translate;translator;persian;farsi;english;dictionary;
+StartupNotify=false

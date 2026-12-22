@@ -155,6 +155,10 @@ def build(path, sizes, **style):
     print(f"wrote {path} ({os.path.getsize(path)} bytes)")
 
 
+# Must match ICON_SIZES in src/linux/tray.rs.
+LINUX_TRAY_SIZES = [22, 32, 48]
+
+
 def main():
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
     os.makedirs(out, exist_ok=True)
@@ -169,6 +173,18 @@ def main():
     build(os.path.join(out, "tray-dark-paused.ico"), tray_sizes, fg=white, alpha=0.4)
     build(os.path.join(out, "tray-light.ico"), tray_sizes, fg=dark)
     build(os.path.join(out, "tray-light-paused.ico"), tray_sizes, fg=dark, alpha=0.4)
+
+    # Linux: the tray icon as raw ARGB (what StatusNotifierItem takes), sizes one after another,
+    # and PNGs for the hicolor icon theme.
+    argb = b"".join(bytes((a, r, g, b)) for size in LINUX_TRAY_SIZES for row in render(size, **app) for (r, g, b, a) in row)
+    with open(os.path.join(out, "tray-linux.argb"), "wb") as f:
+        f.write(argb)
+    print(f"wrote assets/tray-linux.argb ({len(argb)} bytes)")
+    os.makedirs(os.path.join(out, "linux"), exist_ok=True)
+    for size in (48, 128):
+        with open(os.path.join(out, "linux", f"hamzaban-{size}.png"), "wb") as f:
+            f.write(png(render(size, **app)))
+        print(f"wrote assets/linux/hamzaban-{size}.png")
 
 
 if __name__ == "__main__":

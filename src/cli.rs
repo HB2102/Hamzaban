@@ -1,16 +1,18 @@
-//! Debug command line: `hamzaban.exe --translate "text" [--provider id]`.
+//! Debug command line: `hamzaban --translate "text" [--provider id]`.
 //!
 //! Translates once using the normal config and prints the result and the provider used.
 //! Handy for checking providers (including your own `custom`/`llm` entries) without the UI.
 
 use std::io::Write;
 
+#[cfg(windows)]
 use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 
 use crate::{config, detect, secrets, translate};
 
 pub fn run(args: &[String]) -> i32 {
     // The app uses the GUI subsystem, so borrow the console of the shell that started us.
+    #[cfg(windows)]
     unsafe {
         let _ = AttachConsole(ATTACH_PARENT_PROCESS);
     }

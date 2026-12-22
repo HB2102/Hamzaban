@@ -15,7 +15,7 @@ use windows::Win32::UI::HiDpi::{GetDpiForMonitor, SystemParametersInfoForDpi, MD
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::config::{self, Config, KEY_TYPES};
+use crate::config::{self, Config, KeyTarget};
 use crate::encode::mask_secret;
 use crate::secrets::Secrets;
 use crate::winutil::{self, loword};
@@ -27,22 +27,13 @@ const ID_CURRENT: i32 = 103;
 const ID_SAVE: i32 = 1; // IDOK
 const ID_CANCEL: i32 = 2; // IDCANCEL
 
-/// A provider the dialog can set a key for.
-#[derive(Clone)]
-struct Entry {
-    id: String,
-    kind: String,
-    /// Not yet in config.toml: a `[[providers]]` block will be added on save.
-    new: bool,
-}
-
 struct Dialog {
     hwnd: HWND,
     combo: HWND,
     edit: HWND,
     current: HWND,
     font: HFONT,
-    entries: Vec<Entry>,
+    entries: Vec<KeyTarget>,
 }
 
 thread_local! {
@@ -64,31 +55,6 @@ pub fn close() {
         unsafe {
             let _ = DestroyWindow(h);
         }
-    }
-}
-
-fn entries(cfg: &Config) -> Vec<Entry> {
-    let mut v: Vec<Entry> = cfg
-        .providers
-        .iter()
-        .filter(|p| !p.id.is_empty() && KEY_TYPES.contains(&p.kind()))
-        .map(|p| Entry { id: p.id.clone(), kind: p.kind().to_owned(), new: false })
-        .collect();
-    for kind in ["deepl", "google_cloud", "microsoft"] {
-        if !v.iter().any(|e| e.id == kind) {
-            v.push(Entry { id: kind.into(), kind: kind.into(), new: true });
-        }
-    }
-    v
-}
-
-fn label(e: &Entry) -> String {
-    if e.new {
-        format!("{} (add new)", e.id)
-    } else if e.id == e.kind {
-        e.id.clone()
-    } else {
-        format!("{} ({})", e.id, e.kind)
     }
 }
 
@@ -216,9 +182,9 @@ fn create(cfg: &Config) -> windows::core::Result<()> {
         child(w!("BUTTON"), "Save", WS_TABSTOP | WINDOW_STYLE(BS_DEFPUSHBUTTON as u32), WINDOW_EX_STYLE(0), 196, 152, 80, 28, ID_SAVE);
         child(w!("BUTTON"), "Cancel", WS_TABSTOP | WINDOW_STYLE(BS_PUSHBUTTON as u32), WINDOW_EX_STYLE(0), 284, 152, 80, 28, ID_CANCEL);
 
-        let entries = entries(cfg);
+        let entries = config::key_targets(cfg);
         for e in &entries {
-            let text: Vec<u16> = label(e).encode_utf16().chain(std::iter::once(0)).collect();
+            let text: Vec<u16> = e.label().encode_utf16().chain(std::iter::once(0)).collect();
             SendMessageW(combo, CB_ADDSTRING, None, Some(LPARAM(text.as_ptr() as isize)));
         }
         SendMessageW(combo, CB_SETCURSEL, Some(WPARAM(0)), None);
@@ -233,7 +199,7 @@ fn create(cfg: &Config) -> windows::core::Result<()> {
     Ok(())
 }
 
-fn selected() -> Option<(Entry, HWND, HWND)> {
+fn selected() -> Option<(KeyTarget, HWND, HWND)> {
     DIALOG.with(|d| {
         let d = d.try_borrow().ok()?;
         let d = d.as_ref()?;
@@ -265,32 +231,10 @@ fn save() -> bool {
         message("Paste an API key first.");
         return false;
     }
-    let mut secrets = Secrets::load();
-    secrets.set(&entry.id, &key);
-    if let Err(e) = secrets.save() {
-        crate::log_error!("could not save the API key: {e}");
-        message("Could not save the key. See the log for details.");
+    if let Err(e) = config::store_api_key(&entry, &key) {
+        message(&e);
         return false;
     }
-    let edited = config::edit_file(|text| {
-        if entry.new {
-            let mut out = config::append_provider_block(text, &entry.id, &entry.kind);
-            if let Ok(cfg) = Config::parse(text) {
-                let mut chain = cfg.chain.clone();
-                if !chain.contains(&entry.id) {
-                    chain.insert(0, entry.id.clone());
-                }
-                out = config::set_top_level_array(&out, "chain", &chain);
-            }
-            out
-        } else {
-            config::set_provider_value(text, &entry.id, "api_key", &format!("\"{}\"", config::STORED)).unwrap_or_else(|| text.to_owned())
-        }
-    });
-    if let Err(e) = edited {
-        crate::log_error!("could not update config.toml: {e}");
-    }
-    crate::log_info!("API key saved for provider {}", entry.id);
     crate::app::reload_settings();
     true
 }

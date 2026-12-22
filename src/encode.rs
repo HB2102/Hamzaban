@@ -80,6 +80,7 @@ pub fn html_unescape(s: &str) -> String {
 }
 
 /// Masks a secret for display: `sk-…abcd`. Short secrets are fully masked.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn mask_secret(secret: &str) -> String {
     let chars: Vec<char> = secret.chars().collect();
     if chars.len() < 10 {

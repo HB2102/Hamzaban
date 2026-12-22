@@ -420,29 +420,11 @@ fn toggle_pause() {
 }
 
 fn toggle_provider(index: usize) {
-    let Some((id, enabled, block_disabled, disabled)) = with_app(|a| {
-        let id = a.config.chain.get(index)?.clone();
-        let enabled = a.config.is_enabled(&id);
-        let block_disabled = a.config.provider(&id).is_some_and(|p| !p.enabled);
-        Some((id, enabled, block_disabled, a.config.disabled_providers.clone()))
-    })
-    .flatten() else {
-        return;
-    };
-    let mut list: Vec<String> = disabled.into_iter().filter(|d| d != &id).collect();
-    if enabled {
-        list.push(id.clone());
-    }
-    let result = config::edit_file(|text| {
-        let mut out = config::set_top_level_array(text, "disabled_providers", &list);
-        if !enabled && block_disabled {
-            out = config::set_provider_value(&out, &id, "enabled", "true").unwrap_or(out);
-        }
-        out
-    });
-    match result {
-        Ok(()) => reload_settings(),
-        Err(e) => crate::log_error!("could not update config.toml: {e}"),
+    let Some(cfg) = with_app(|a| a.config.clone()) else { return };
+    match config::toggle_provider(&cfg, index) {
+        Some(Ok(())) => reload_settings(),
+        Some(Err(e)) => crate::log_error!("could not update config.toml: {e}"),
+        None => {}
     }
 }
 

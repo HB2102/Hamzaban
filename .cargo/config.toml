@@ -2,3 +2,8 @@
 # redistributable (vcruntime140.dll).
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# Static Linux binary that runs on any distribution. rust-lld needs no C
+# toolchain, so it can be built on Windows too.
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"

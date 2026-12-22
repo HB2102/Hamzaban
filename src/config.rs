@@ -51,7 +51,7 @@ impl Default for Config {
             show_original: false,
             show_empty_hint: true,
             auto_close_seconds: 0,
-            font: "Segoe UI".into(),
+            font: DEFAULT_FONT.into(),
             font_size: 15.0,
             theme: "system".into(),
             disable_in_fullscreen: true,
@@ -147,6 +147,19 @@ impl Config {
     }
 }
 
+#[cfg(windows)]
+pub const DEFAULT_FONT: &str = "Segoe UI";
+/// Resolved with fontconfig to the desktop's sans-serif font.
+#[cfg(not(windows))]
+pub const DEFAULT_FONT: &str = "sans-serif";
+
+/// [`DEFAULT_CONFIG`] with this platform's hotkey and font.
+pub fn default_config() -> String {
+    DEFAULT_CONFIG
+        .replacen("hotkey = \"Ctrl+Alt+T\"", &format!("hotkey = \"{DEFAULT_HOTKEY}\""), 1)
+        .replacen("font = \"Segoe UI\"", &format!("font = \"{DEFAULT_FONT}\""), 1)
+}
+
 pub const DEFAULT_CONFIG: &str = r#"# Hamzaban settings
 # Changes take effect after "Reload settings" in the tray menu.
 
@@ -198,6 +211,97 @@ excluded_apps = []               # e.g. ["valorant.exe", "cs2.exe"]
 # lang_map = { fa = "pes" }                        # optional: other language codes
 "#;
 
+/// A provider that an API key can be set for ("Set API key…" in the tray menu).
+#[derive(Clone, Debug)]
+pub struct KeyTarget {
+    pub id: String,
+    pub kind: String,
+    /// Not yet in config.toml: a `[[providers]]` block will be added when the key is stored.
+    pub new: bool,
+}
+
+impl KeyTarget {
+    pub fn label(&self) -> String {
+        if self.new {
+            format!("{} (add new)", self.id)
+        } else if self.id == self.kind {
+            self.id.clone()
+        } else {
+            format!("{} ({})", self.id, self.kind)
+        }
+    }
+}
+
+/// The configured providers that take a key, plus DeepL, Google Cloud and Microsoft if missing.
+pub fn key_targets(cfg: &Config) -> Vec<KeyTarget> {
+    let mut v: Vec<KeyTarget> = cfg
+        .providers
+        .iter()
+        .filter(|p| !p.id.is_empty() && KEY_TYPES.contains(&p.kind()))
+        .map(|p| KeyTarget { id: p.id.clone(), kind: p.kind().to_owned(), new: false })
+        .collect();
+    for kind in ["deepl", "google_cloud", "microsoft"] {
+        if !v.iter().any(|e| e.id == kind) {
+            v.push(KeyTarget { id: kind.into(), kind: kind.into(), new: true });
+        }
+    }
+    v
+}
+
+/// Saves `key` in the key store and points the config at it. A new provider is added to the
+/// config and put first in the chain. The caller reloads the settings afterwards.
+pub fn store_api_key(target: &KeyTarget, key: &str) -> Result<(), String> {
+    let key = key.trim();
+    if key.is_empty() {
+        return Err("Paste an API key first.".into());
+    }
+    let mut secrets = crate::secrets::Secrets::load();
+    secrets.set(&target.id, key);
+    secrets.save().map_err(|e| {
+        crate::log_error!("could not save the API key: {e}");
+        "Could not save the key. See the log for details.".to_owned()
+    })?;
+    let edited = edit_file(|text| {
+        if target.new {
+            let mut out = append_provider_block(text, &target.id, &target.kind);
+            if let Ok(cfg) = Config::parse(text) {
+                let mut chain = cfg.chain.clone();
+                if !chain.contains(&target.id) {
+                    chain.insert(0, target.id.clone());
+                }
+                out = set_top_level_array(&out, "chain", &chain);
+            }
+            out
+        } else {
+            set_provider_value(text, &target.id, "api_key", &format!("\"{STORED}\"")).unwrap_or_else(|| text.to_owned())
+        }
+    });
+    if let Err(e) = edited {
+        crate::log_error!("could not update config.toml: {e}");
+    }
+    crate::log_info!("API key saved for provider {}", target.id);
+    Ok(())
+}
+
+/// Turns the provider at `index` in the chain on or off in config.toml (the tray's provider
+/// list). `None` if there is no such provider. The caller reloads the settings afterwards.
+pub fn toggle_provider(cfg: &Config, index: usize) -> Option<Result<(), String>> {
+    let id = cfg.chain.get(index)?.clone();
+    let enabled = cfg.is_enabled(&id);
+    let block_disabled = cfg.provider(&id).is_some_and(|p| !p.enabled);
+    let mut list: Vec<String> = cfg.disabled_providers.iter().filter(|d| **d != id).cloned().collect();
+    if enabled {
+        list.push(id.clone());
+    }
+    Some(edit_file(|text| {
+        let mut out = set_top_level_array(text, "disabled_providers", &list);
+        if !enabled && block_disabled {
+            out = set_provider_value(&out, &id, "enabled", "true").unwrap_or(out);
+        }
+        out
+    }))
+}
+
 /// Result of [`load`].
 pub struct Loaded {
     pub config: Config,
@@ -215,7 +319,7 @@ pub fn load() -> Loaded {
     if !path.exists() {
         first_run = true;
         let _ = std::fs::create_dir_all(crate::paths::data_dir());
-        if let Err(e) = std::fs::write(&path, DEFAULT_CONFIG) {
+        if let Err(e) = std::fs::write(&path, default_config()) {
             crate::log_error!("could not create {}: {e}", path.display());
         }
     }

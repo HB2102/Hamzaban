@@ -1,15 +1,23 @@
-//! Hotkey string parsing ("Ctrl+Alt+T") and registration with `RegisterHotKey`.
+//! Hotkey string parsing ("Ctrl+Alt+T"), and on Windows registration with `RegisterHotKey`.
+//! Keys are stored as Windows virtual-key codes on every platform; Linux maps them to keysyms.
 
+#[cfg(windows)]
 use windows::Win32::Foundation::HWND;
+#[cfg(windows)]
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
     MOD_SHIFT, MOD_WIN,
 };
 
 /// The id passed to `RegisterHotKey`; arrives as `wParam` of `WM_HOTKEY`.
+#[cfg(windows)]
 pub const HOTKEY_ID: i32 = 1;
 
+#[cfg(windows)]
 pub const DEFAULT_HOTKEY: &str = "Ctrl+Alt+T";
+/// Ctrl+Alt+T opens a terminal on most Linux desktops.
+#[cfg(not(windows))]
+pub const DEFAULT_HOTKEY: &str = "Ctrl+Alt+E";
 
 /// A parsed hotkey: `MOD_*` flags plus a virtual-key code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +72,7 @@ impl Hotkey {
     }
 
     /// Modifier flags for `RegisterHotKey`, always including `MOD_NOREPEAT`.
+    #[cfg(windows)]
     pub fn modifiers(&self) -> HOT_KEY_MODIFIERS {
         let mut m = MOD_NOREPEAT;
         if self.ctrl {
@@ -175,10 +184,12 @@ fn key_name(vk: u16) -> String {
 }
 
 /// Registers `hk` for `hwnd`. Fails if another application already owns the combination.
+#[cfg(windows)]
 pub fn register(hwnd: HWND, hk: &Hotkey) -> windows::core::Result<()> {
     unsafe { RegisterHotKey(Some(hwnd), HOTKEY_ID, hk.modifiers(), hk.vk as u32) }
 }
 
+#[cfg(windows)]
 pub fn unregister(hwnd: HWND) {
     unsafe {
         let _ = UnregisterHotKey(Some(hwnd), HOTKEY_ID);
@@ -222,6 +233,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn modifiers_include_norepeat() {
         let m = Hotkey::parse("Ctrl+Shift+X").unwrap().modifiers();
         assert_eq!(m, MOD_NOREPEAT | MOD_CONTROL | MOD_SHIFT);

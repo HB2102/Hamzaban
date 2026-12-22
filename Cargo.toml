@@ -1,6 +1,6 @@
 [package]
 name = "hamzaban"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Select text, press a hotkey, see the translation (Persian <-> English)"
 license = "MIT"
@@ -15,11 +15,13 @@ repo_url = "https://github.com/HB2102/Hamzaban"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Part of the windows-rs project and already a dependency of `windows`; needed to name `Vector2`.
-windows-numerics = "0.101"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 
-[dependencies.windows]
+[target.'cfg(windows)'.dependencies]
+# Part of the windows-rs project and already a dependency of `windows`; needed to name `Vector2`.
+windows-numerics = "0.101"
+
+[target.'cfg(windows)'.dependencies.windows]
 version = "0.101"
 features = [
     "Win32_Foundation",
@@ -49,6 +51,19 @@ features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# X11 (also XWayland): hotkey, selection, clipboard, popup window, key presses for Replace.
+x11rb = { version = "0.14", features = ["xtest", "randr"] }
+# Tray icon (StatusNotifierItem over D-Bus). Cargo.lock keeps `blocking` (used by ksni and zbus)
+# at 1.6: the idle thread of 1.7.0 wakes up twice a second. Check that after `cargo update`.
+ksni = { version = "0.3.9", default-features = false, features = ["async-io", "blocking"] }
+# Wayland global shortcuts portal. Already a dependency of ksni.
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+# Popup text: shaping (Persian joining, right-to-left), line breaking, rasterizing.
+cosmic-text = { version = "0.15", default-features = false, features = ["std", "swash"] }
+# Popup drawing: rounded shapes, icons.
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 
 [profile.release]
 opt-level = "z"
