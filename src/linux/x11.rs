@@ -200,6 +200,43 @@ impl X {
         });
         from_xft.filter(|d| (48.0..=480.0).contains(d)).unwrap_or(96.0)
     }
+
+    /// Where the pointer is, in root coordinates.
+    pub fn pointer(&self) -> Option<(i32, i32)> {
+        let p = self.conn.query_pointer(self.root).ok()?.reply().ok()?;
+        Some((i32::from(p.root_x), i32::from(p.root_y)))
+    }
+
+    /// Where the pointer is under Wayland. X11 programs there only learn the pointer position
+    /// while it is over one of their windows, so a fully transparent window covers the screen for
+    /// a moment: the compositor then reports the pointer entering it. `None` if no answer came
+    /// (or without a compositor, where the window would not be transparent).
+    pub fn probe_pointer(&self, timeout: Duration) -> Option<(i32, i32)> {
+        let argb = self.argb?;
+        let screen = self.conn.setup().roots.iter().find(|s| s.root == self.root)?;
+        let (w, h) = (screen.width_in_pixels, screen.height_in_pixels);
+        let window = self.conn.generate_id().ok()?;
+        let aux = CreateWindowAux::new()
+            .override_redirect(1)
+            .background_pixel(0)
+            .border_pixel(0)
+            .colormap(argb.colormap)
+            .event_mask(EventMask::ENTER_WINDOW | EventMask::POINTER_MOTION);
+        self.conn.create_window(32, window, self.root, 0, 0, w, h, 0, WindowClass::INPUT_OUTPUT, argb.visual, &aux).ok()?;
+        let _ = self.conn.map_window(window);
+        let found = self.wait_for(timeout, |e| match e {
+            Event::EnterNotify(n) => n.event == window,
+            Event::MotionNotify(n) => n.event == window,
+            _ => false,
+        });
+        let _ = self.conn.destroy_window(window);
+        let _ = self.conn.flush();
+        match found? {
+            Event::EnterNotify(n) => Some((i32::from(n.root_x), i32::from(n.root_y))),
+            Event::MotionNotify(n) => Some((i32::from(n.root_x), i32::from(n.root_y))),
+            _ => None,
+        }
+    }
 }
 
 /// Wakes the main loop from another thread: the message goes through the channel, the

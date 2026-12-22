@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.2.1] - 2026-12-22
+
+- **Linux: the popup opens next to the mouse** on Wayland too, as on X11 and Windows. Before, it
+  was always in the middle of the screen there. If the mouse position can't be found, it is still
+  centered.
+
 ## [0.2.0] - 2026-12-22
 
 **Linux.** Hamzaban now runs on Linux too: a `.deb` for Ubuntu, Mint and Debian, and a `.tar.gz`

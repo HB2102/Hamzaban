@@ -1,6 +1,6 @@
 [package]
 name = "hamzaban"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "Select text, press a hotkey, see the translation (Persian <-> English)"
 license = "MIT"

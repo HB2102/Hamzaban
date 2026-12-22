@@ -487,11 +487,15 @@ impl App {
             return;
         }
         let style = style_for(&cfg);
-        // X11 knows where the pointer is. Under Wayland it only knows about X11 windows, so the
-        // popup is centered there.
-        let anchor = (!self.session.wayland)
-            .then(|| self.x.conn.query_pointer(self.x.root).ok()?.reply().ok().map(|p| (i32::from(p.root_x), i32::from(p.root_y))))
-            .flatten();
+        // The popup opens at the pointer, as on Windows. Under Wayland the pointer has to be
+        // found first; if that fails, the popup is centered.
+        let anchor = if self.session.wayland {
+            let found = self.x.probe_pointer(Duration::from_millis(150));
+            crate::log_debug!("pointer under Wayland: {}", if found.is_some() { "found" } else { "unknown, centering" });
+            found
+        } else {
+            self.x.pointer()
+        };
 
         let selected = self.read_selection();
         crate::log_debug!("selection: {} characters", selected.as_ref().map_or(0, |t| t.chars().count()));
